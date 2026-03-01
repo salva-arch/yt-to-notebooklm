@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube → NotebookLM</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body {
+      background: #0f0f1a;
+      color: #e8e8f0;
+      font-family: 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .saving {
+      text-align: center;
+      font-size: 18px;
+    }
+    .saving .icon { font-size: 48px; margin-bottom: 16px; }
+    .saving .text { color: #e8a315; }
+  </style>
+</head>
+<body>
+  <div class="saving">
+    <div class="icon">📓</div>
+    <div class="text">Wird gespeichert...</div>
+  </div>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const sharedUrl = params.get('url') || '';
+      const sharedText = params.get('text') || '';
+      const sharedTitle = params.get('title') || '';
+
+      // YouTube app shares URL in 'text' param, sometimes in 'url'
+      // Format from YouTube app: "Video Title\nhttps://youtu.be/xxxxx"
+      let videoUrl = '';
+      let videoTitle = sharedTitle;
+
+      // Extract YouTube URL from any of the params
+      const allText = [sharedUrl, sharedText, sharedTitle].join(' ');
+      const urlMatch = allText.match(
+        /https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/
+      );
+
+      if (urlMatch) {
+        const videoId = urlMatch[1];
+        videoUrl = 'https://www.youtube.com/watch?v=' + videoId;
+
+        // Try to extract title from shared text
+        if (!videoTitle && sharedText) {
+          // YouTube shares: "Title\nhttps://youtu.be/xxx"
+          const lines = sharedText.split('\n');
+          if (lines.length > 1) {
+            videoTitle = lines[0].trim();
+          }
+        }
+      }
+
+      if (videoUrl) {
+        // Load existing videos
+        const stored = localStorage.getItem('yt-nlm-videos');
+        const videos = stored ? JSON.parse(stored) : [];
+
+        // Check duplicate
+        const isDuplicate = videos.some((v) => v.url === videoUrl);
+
+        if (!isDuplicate) {
+          videos.unshift({
+            videoId: urlMatch[1],
+            title: videoTitle || 'YouTube Video',
+            url: videoUrl,
+            addedAt: Date.now()
+          });
+          localStorage.setItem('yt-nlm-videos', JSON.stringify(videos));
+        }
+      }
+
+      // Redirect to main page
+      window.location.href = './index.html' + (videoUrl ? '?saved=1' : '?error=1');
+    })();
+  </script>
+</body>
+</html>

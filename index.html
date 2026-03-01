@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#e8a315">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>YouTube → NotebookLM</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    :root {
+      --bg: #0f0f1a;
+      --bg2: #1a1a2e;
+      --bg3: #16213e;
+      --accent: #e8a315;
+      --accent2: #f5b731;
+      --text: #e8e8f0;
+      --text2: #8888a0;
+      --border: rgba(255,255,255,0.08);
+      --danger: #e74c3c;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', Roboto, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ============ HEADER ============ */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      padding: calc(var(--safe-top) + 12px) 16px 12px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 10px; }
+
+    .header-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, #e8a315, #f39c12);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .header-icon svg { width: 18px; height: 18px; fill: white; }
+
+    .header h1 { font-size: 16px; font-weight: 600; }
+
+    .badge {
+      background: var(--accent);
+      color: var(--bg);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 10px;
+      min-width: 22px;
+      text-align: center;
+    }
+
+    /* ============ SETTINGS ============ */
+    .settings {
+      padding: 12px 16px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+    }
+    .settings label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text2);
+      margin-bottom: 4px;
+      display: block;
+    }
+    .settings input {
+      width: 100%;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .settings input:focus { border-color: var(--accent); }
+
+    /* ============ VIDEO LIST ============ */
+    .video-list { flex: 1; padding: 8px 0; overflow-y: auto; }
+
+    .video-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 16px;
+      gap: 12px;
+      position: relative;
+      transition: background 0.15s;
+    }
+    .video-item:active { background: rgba(255,255,255,0.04); }
+
+    .video-num {
+      font-size: 12px;
+      color: var(--text2);
+      min-width: 20px;
+      text-align: center;
+    }
+
+    .video-info { flex: 1; min-width: 0; }
+    .video-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .video-meta {
+      font-size: 11.5px;
+      color: var(--text2);
+      margin-top: 2px;
+    }
+
+    .video-remove {
+      width: 32px; height: 32px;
+      border: none;
+      background: none;
+      color: var(--text2);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .video-remove:active { background: rgba(231,76,60,0.2); color: var(--danger); }
+
+    /* ============ EMPTY STATE ============ */
+    .empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--text2);
+    }
+    .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+    .empty-title { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+    .empty-text { font-size: 13px; line-height: 1.6; }
+    .empty-text strong { color: var(--accent); }
+
+    /* ============ FOOTER ============ */
+    .footer {
+      position: sticky;
+      bottom: 0;
+      padding: 12px 16px calc(var(--safe-bottom) + 12px);
+      background: var(--bg2);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #e8a315, #f39c12);
+      color: #0f0f1a;
+    }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:disabled { opacity: 0.4; }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.06);
+      color: var(--text2);
+      flex: 0 0 48px;
+    }
+    .btn-secondary:active { background: rgba(231,76,60,0.2); color: var(--danger); }
+
+    .btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+    /* ============ TOAST ============ */
+    .toast {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--bg2);
+      border: 1px solid rgba(232,163,21,0.3);
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 13px;
+      color: var(--text);
+      z-index: 9999;
+      opacity: 0;
+      transition: all 0.3s ease;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.error { border-color: rgba(231,76,60,0.4); }
+
+    /* ============ MANUAL ADD ============ */
+    .manual-add {
+      padding: 0 16px 8px;
+      display: flex;
+      gap: 8px;
+    }
+    .manual-add input {
+      flex: 1;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .manual-add input:focus { border-color: var(--accent); }
+    .manual-add button {
+      padding: 8px 14px;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-left">
+      <div class="header-icon">
+        <svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM9 4h2v5l-1-.75L9 9V4zm9 16H6V4h1v9l3-2.25L13 13V4h5v16z"/></svg>
+      </div>
+      <h1>YT → NotebookLM</h1>
+    </div>
+    <span class="badge" id="count">0</span>
+  </div>
+
+  <div class="settings">
+    <label>NotebookLM Notebook-URL</label>
+    <input type="text" id="notebookUrl" placeholder="https://notebooklm.google.com/notebook/..." />
+  </div>
+
+  <div class="manual-add">
+    <input type="url" id="manualUrl" placeholder="YouTube-URL manuell einfügen..." />
+    <button id="manualAddBtn">+</button>
+  </div>
+
+  <div class="video-list" id="videoList"></div>
+
+  <div class="empty" id="emptyState">
+    <div class="empty-icon">📓</div>
+    <div class="empty-title">Noch keine Videos</div>
+    <div class="empty-text">
+      Teile ein YouTube-Video über den<br>
+      <strong>Teilen-Button → „YT→NLM"</strong><br><br>
+      Oder füge eine URL manuell oben ein.
+    </div>
+  </div>
+
+  <div class="footer">
+    <button class="btn btn-primary" id="sendBtn" disabled>
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      An NotebookLM senden
+    </button>
+    <button class="btn btn-secondary" id="clearBtn">
+      <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+    </button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ============================================
+    // SERVICE WORKER
+    // ============================================
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+
+    // ============================================
+    // STATE
+    // ============================================
+    const countEl = document.getElementById('count');
+    const listEl = document.getElementById('videoList');
+    const emptyEl = document.getElementById('emptyState');
+    const sendBtn = document.getElementById('sendBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const notebookUrlInput = document.getElementById('notebookUrl');
+    const manualUrlInput = document.getElementById('manualUrl');
+    const manualAddBtn = document.getElementById('manualAddBtn');
+    const toastEl = document.getElementById('toast');
+
+    // Load notebook URL
+    notebookUrlInput.value = localStorage.getItem('yt-nlm-notebook-url') || '';
+    notebookUrlInput.addEventListener('input', () => {
+      localStorage.setItem('yt-nlm-notebook-url', notebookUrlInput.value.trim());
+    });
+
+    // ============================================
+    // TOAST
+    // ============================================
+    let toastTimer;
+    function showToast(msg, isError) {
+      clearTimeout(toastTimer);
+      toastEl.textContent = msg;
+      toastEl.className = 'toast show' + (isError ? ' error' : '');
+      toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, 3000);
+    }
+
+    // ============================================
+    // VIDEO STORAGE
+    // ============================================
+    function getVideos() {
+      try { return JSON.parse(localStorage.getItem('yt-nlm-videos') || '[]'); }
+      catch { return []; }
+    }
+
+    function saveVideos(videos) {
+      localStorage.setItem('yt-nlm-videos', JSON.stringify(videos));
+      render(videos);
+    }
+
+    function addVideo(url, title) {
+      const match = url.match(
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/
+      );
+      if (!match) return false;
+
+      const videos = getVideos();
+      const videoId = match[1];
+
+      if (videos.some((v) => v.videoId === videoId)) {
+        showToast('⚠️ Bereits in der Liste');
+        return false;
+      }
+
+      videos.unshift({
+        videoId,
+        title: title || 'YouTube Video',
+        url: 'https://www.youtube.com/watch?v=' + videoId,
+        addedAt: Date.now()
+      });
+
+      saveVideos(videos);
+      showToast('📓 Video gespeichert!');
+      return true;
+    }
+
+    // ============================================
+    // RENDER
+    // ============================================
+    function render(videos) {
+      if (!videos) videos = getVideos();
+
+      countEl.textContent = videos.length;
+      sendBtn.disabled = videos.length === 0;
+
+      if (videos.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.style.display = 'flex';
+        return;
+      }
+
+      emptyEl.style.display = 'none';
+
+      listEl.innerHTML = videos.map((v, i) => `
+        <div class="video-item" data-index="${i}">
+          <div class="video-num">${i + 1}</div>
+          <div class="video-info">
+            <div class="video-title">${escapeHtml(v.title)}</div>
+            <div class="video-meta">${timeAgo(v.addedAt)}</div>
+          </div>
+          <button class="video-remove" data-index="${i}" aria-label="Entfernen">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+            </svg>
+          </button>
+        </div>
+      `).join('');
+
+      // Remove handlers
+      listEl.querySelectorAll('.video-remove').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.index);
+          const vids = getVideos();
+          vids.splice(idx, 1);
+          saveVideos(vids);
+        });
+      });
+
+      // Click to open video
+      listEl.querySelectorAll('.video-item').forEach((item) => {
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('.video-remove')) return;
+          const idx = parseInt(item.dataset.index);
+          const vids = getVideos();
+          if (vids[idx]) window.open(vids[idx].url, '_blank');
+        });
+      });
+    }
+
+    // ============================================
+    // MANUAL ADD
+    // ============================================
+    manualAddBtn.addEventListener('click', () => {
+      const url = manualUrlInput.value.trim();
+      if (url && addVideo(url, '')) {
+        manualUrlInput.value = '';
+      } else if (url) {
+        showToast('❌ Keine gültige YouTube-URL', true);
+      }
+    });
+
+    manualUrlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') manualAddBtn.click();
+    });
+
+    // ============================================
+    // SEND TO NOTEBOOKLM
+    // ============================================
+    sendBtn.addEventListener('click', () => {
+      const videos = getVideos();
+      if (videos.length === 0) return;
+
+      const notebookUrl = notebookUrlInput.value.trim();
+      const allUrls = videos.map((v) => v.url).join('\n');
+
+      // Copy URLs to clipboard
+      navigator.clipboard.writeText(allUrls).then(() => {
+        showToast(`✅ ${videos.length} URLs kopiert!`);
+      }).catch(() => {
+        // Fallback
+        showToast(`📋 URLs bereit`);
+      });
+
+      // Open NotebookLM
+      const target = notebookUrl || 'https://notebooklm.google.com/';
+      setTimeout(() => {
+        window.open(target, '_blank');
+      }, 500);
+
+      // Update button briefly
+      sendBtn.innerHTML = '✅ URLs kopiert — in NotebookLM einfügen!';
+      sendBtn.disabled = true;
+      setTimeout(() => {
+        sendBtn.innerHTML = `
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+          An NotebookLM senden
+        `;
+        sendBtn.disabled = false;
+      }, 4000);
+    });
+
+    // ============================================
+    // CLEAR ALL
+    // ============================================
+    clearBtn.addEventListener('click', () => {
+      if (confirm('Alle Videos entfernen?')) {
+        saveVideos([]);
+        showToast('🗑️ Alle Videos entfernt');
+      }
+    });
+
+    // ============================================
+    // CHECK FOR SHARE RESULT
+    // ============================================
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('saved') === '1') {
+      showToast('📓 Video gespeichert!');
+      history.replaceState(null, '', './index.html');
+    }
+    if (urlParams.get('error') === '1') {
+      showToast('❌ Keine YouTube-URL erkannt', true);
+      history.replaceState(null, '', './index.html');
+    }
+
+    // ============================================
+    // HELPERS
+    // ============================================
+    function escapeHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function timeAgo(ts) {
+      if (!ts) return '';
+      const m = Math.floor((Date.now() - ts) / 60000);
+      if (m < 1) return 'gerade eben';
+      if (m < 60) return `vor ${m} Min.`;
+      const h = Math.floor(m / 60);
+      if (h < 24) return `vor ${h} Std.`;
+      const d = Math.floor(h / 24);
+      return `vor ${d} Tag${d > 1 ? 'en' : ''}`;
+    }
+
+    // ============================================
+    // INIT
+    // ============================================
+    render();
+  </script>
+</body>
+</html>
